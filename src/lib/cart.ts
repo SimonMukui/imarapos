@@ -1,3 +1,5 @@
+import { NO_VAT, lineCents, saleAmounts, type TaxClass, type VatSettings } from "./tax";
+
 export type CartLine = {
   productId: string;
   name: string;
@@ -5,6 +7,7 @@ export type CartLine = {
   unitPrice: number;
   quantity: number;
   maxQuantity: number;
+  taxClass?: TaxClass;
 };
 
 /** Money maths in cents-safe form: round to 2 decimals after every multiplication. */
@@ -37,26 +40,36 @@ export function setQuantity(lines: CartLine[], productId: string, quantity: numb
   );
 }
 
-export const lineTotal = (line: CartLine) => round2(line.unitPrice * line.quantity);
-export const cartSubtotal = (lines: CartLine[]) =>
-  round2(lines.reduce((sum, line) => sum + lineTotal(line), 0));
+export const lineTotal = (line: CartLine) => Number(lineCents(line.unitPrice, line.quantity)) / 100;
+export const cartSubtotal = (lines: CartLine[]) => saleAmounts(lines, 0).subtotal;
 
-/** The discount can never push the total below zero. */
-export const cartTotal = (lines: CartLine[], discount: number) =>
-  round2(Math.max(0, cartSubtotal(lines) - Math.max(0, discount || 0)));
+/** Everything the till shows for the current cart, computed exactly like the database does. */
+export const cartAmounts = (lines: CartLine[], discount: number, vat: VatSettings = NO_VAT) =>
+  saleAmounts(lines, discount, vat);
+
+/** The amount to collect. A discount can never push the total below zero. */
+export const cartTotal = (lines: CartLine[], discount: number, vat: VatSettings = NO_VAT) =>
+  saleAmounts(lines, discount, vat).total;
+
 /** Cash that must be collected now = the total minus whatever is put on the customer's credit account. */
 export const cashDue = (total: number, credit: number) =>
   round2(Math.max(0, total - Math.max(0, credit || 0)));
 export const changeDue = (total: number, tendered: number, credit = 0) =>
   round2(Math.max(0, (tendered || 0) - cashDue(total, credit)));
-export const canComplete = (lines: CartLine[], discount: number, tendered: number, credit = 0) => {
-  const total = cartTotal(lines, discount);
+export const canComplete = (
+  lines: CartLine[],
+  discount: number,
+  tendered: number,
+  credit = 0,
+  vat: VatSettings = NO_VAT,
+) => {
+  const amounts = saleAmounts(lines, discount, vat);
   return (
     lines.length > 0 &&
-    Math.max(0, discount || 0) <= cartSubtotal(lines) &&
+    !amounts.discountTooLarge &&
     (credit || 0) >= 0 &&
-    (credit || 0) <= total &&
-    (tendered || 0) >= cashDue(total, credit)
+    (credit || 0) <= amounts.total &&
+    (tendered || 0) >= cashDue(amounts.total, credit)
   );
 };
 

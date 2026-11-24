@@ -239,6 +239,12 @@ export function Reports({ report, stock, loading, onLoadReport, onLoadStock }: P
                     <dl className="mt-3 space-y-2 text-sm">
                       {[
                         ["Gross sales", formatKes(t.gross_sales)],
+                        ...(t.vat > 0
+                          ? ([["VAT collected (not in revenue)", formatKes(t.vat)]] as [
+                              string,
+                              string,
+                            ][])
+                          : []),
                         ["Discounts", `-${formatKes(t.discounts)}`],
                         ["Refunds", `-${formatKes(t.refunds)}`],
                         ["Cost of goods", formatKes(t.cogs)],

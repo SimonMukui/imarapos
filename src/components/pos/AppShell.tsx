@@ -22,11 +22,12 @@ import {
 import type { Business, Page } from "./types";
 
 type NavItem = {
-  id: Page | "payments" | "settings";
+  id: Page | "payments";
   label: string;
   icon: typeof Boxes;
   ready: boolean;
   managersOnly?: boolean;
+  ownersOnly?: boolean;
 };
 const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, ready: true },
@@ -47,7 +48,7 @@ const NAV: NavItem[] = [
   { id: "payments", label: "Payments", icon: CreditCard, ready: false },
   { id: "reports", label: "Reports", icon: BarChart3, ready: true, managersOnly: true },
   { id: "expenses", label: "Expenses", icon: Wallet, ready: true, managersOnly: true },
-  { id: "settings", label: "Settings", icon: Settings2, ready: false },
+  { id: "settings", label: "Settings", icon: Settings2, ready: true, ownersOnly: true },
 ];
 
 type Props = {
@@ -61,6 +62,7 @@ type Props = {
   userEmail: string;
   onSignOut: () => void;
   canManage: boolean;
+  isOwner: boolean;
   children: React.ReactNode;
 };
 
@@ -69,31 +71,31 @@ export function AppShell(p: Props) {
   const initials = (p.userName || p.userEmail || "?").trim().slice(0, 1).toUpperCase();
   const nav = (
     <nav className="flex-1 space-y-1 px-3">
-      {NAV.filter((item) => !item.managersOnly || p.canManage).map(
-        ({ id, label, icon: Icon, ready }) => {
-          const current = ready && p.page === id;
-          return (
-            <button
-              key={id}
-              disabled={!ready}
-              onClick={() => {
-                if (ready) {
-                  p.onNavigate(id as Page);
-                  setOpen(false);
-                }
-              }}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${current ? "bg-primary text-primary-foreground shadow-sm" : ready ? "text-foreground/80 hover:bg-muted" : "cursor-not-allowed text-muted-foreground/60"}`}
-            >
-              <Icon size={18} /> <span className="flex-1 text-left">{label}</span>
-              {!ready && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Soon
-                </span>
-              )}
-            </button>
-          );
-        },
-      )}
+      {NAV.filter(
+        (item) => (!item.managersOnly || p.canManage) && (!item.ownersOnly || p.isOwner),
+      ).map(({ id, label, icon: Icon, ready }) => {
+        const current = ready && p.page === id;
+        return (
+          <button
+            key={id}
+            disabled={!ready}
+            onClick={() => {
+              if (ready) {
+                p.onNavigate(id as Page);
+                setOpen(false);
+              }
+            }}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${current ? "bg-primary text-primary-foreground shadow-sm" : ready ? "text-foreground/80 hover:bg-muted" : "cursor-not-allowed text-muted-foreground/60"}`}
+          >
+            <Icon size={18} /> <span className="flex-1 text-left">{label}</span>
+            {!ready && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Soon
+              </span>
+            )}
+          </button>
+        );
+      })}
     </nav>
   );
   const sidebar = (

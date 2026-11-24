@@ -7,6 +7,7 @@ export type Product = {
   barcode: string | null;
   category_id: string | null;
   supplier_id: string | null;
+  tax_class: "standard" | "zero_rated" | "exempt";
   cost_price: number | null;
   selling_price: number;
   low_stock_threshold: number;
@@ -36,4 +37,5 @@ export type Page =
   | "inventory"
   | "suppliers"
   | "purchases"
-  | "team";
+  | "team"
+  | "settings";

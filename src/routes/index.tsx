@@ -21,6 +21,8 @@ import {
   createExpense as createExpenseFn,
   createPurchaseOrder as createPurchaseOrderFn,
   addCashMovement as addCashMovementFn,
+  saveBusinessSettings as saveBusinessSettingsFn,
+  type BusinessSettings,
   closeShift as closeShiftFn,
   createSale as createSaleFn,
   getShift as getShiftFn,
@@ -65,6 +67,7 @@ import {
 } from "@/api/functions";
 import type { CartLine } from "@/lib/cart";
 import { suggestedLines } from "@/lib/po";
+import { NO_VAT, type TaxClass, type VatSettings } from "@/lib/tax";
 import { analyseStock } from "@/lib/stock-insights";
 import { todayInNairobi, type Granularity, type SeriesPoint } from "@/lib/report";
 import { CustomerDetail } from "@/components/pos/CustomerDetail";
@@ -76,6 +79,7 @@ import { PurchaseOrderForm, type PoPayload } from "@/components/pos/PurchaseOrde
 import { PurchaseOrders } from "@/components/pos/PurchaseOrders";
 import { Reports } from "@/components/pos/Reports";
 import { ShiftReport } from "@/components/pos/ShiftReport";
+import { Settings, type SettingsValues } from "@/components/pos/Settings";
 import { Shifts } from "@/components/pos/Shifts";
 import { POS, type SaleRequest } from "@/components/pos/POS";
 import { ReceiptDialog } from "@/components/pos/ReceiptDialog";
@@ -158,6 +162,7 @@ function Index() {
   const [expenseForm, setExpenseForm] = useState(false);
   const [trend, setTrend] = useState<SeriesPoint[]>([]);
   const [requireShift, setRequireShift] = useState(false);
+  const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [openShiftInfo, setOpenShiftInfo] = useState<{ id: string; opened_at: string } | null>(
     null,
   );
@@ -349,6 +354,7 @@ function Index() {
           barcode: row.barcode,
           category_id: row.category_id,
           supplier_id: row.supplier_id,
+          tax_class: row.tax_class,
           cost_price: row.cost_price,
           selling_price: row.selling_price,
           low_stock_threshold: row.low_stock_threshold,
@@ -370,6 +376,7 @@ function Index() {
       setCreditOverdue(result.creditOverdue);
       setTrend(result.trend);
       setRequireShift(result.requireShift);
+      setSettings(result.settings);
       setOpenShiftInfo(result.openShift);
     }
     setLoading(false);
@@ -489,6 +496,7 @@ function Index() {
       barcode: text(form, "barcode"),
       category_id: text(form, "categoryId") || null,
       supplier_id: text(form, "supplierId") || null,
+      tax_class: (text(form, "taxClass") || "standard") as TaxClass,
       cost_price: Number(form.get("costPrice")),
       selling_price: Number(form.get("sellingPrice")),
       low_stock_threshold: Number(form.get("threshold")),
@@ -515,6 +523,7 @@ function Index() {
             barcode: product.barcode || null,
             categoryId: product.category_id,
             supplierId: product.supplier_id,
+            taxClass: product.tax_class,
             costPrice: product.cost_price,
             sellingPrice: product.selling_price,
             lowStockThreshold: product.low_stock_threshold,
@@ -551,6 +560,7 @@ function Index() {
             barcode: product.barcode || null,
             categoryId: product.category_id,
             supplierId: product.supplier_id,
+            taxClass: product.tax_class,
             costPrice: product.cost_price,
             sellingPrice: product.selling_price,
             lowStockThreshold: product.low_stock_threshold,
@@ -1162,6 +1172,22 @@ function Index() {
     if (found) setShiftDetail(found);
   }
 
+  async function saveSettings(values: SettingsValues) {
+    if (!activeBusiness) return;
+    await guarded(async () => {
+      const done = await api((token) =>
+        saveBusinessSettingsFn({ data: { token, businessId: activeBusiness.id, ...values } }),
+      );
+      if (!done) return;
+      toast.success("Settings saved.");
+      setBusinesses((current) =>
+        current.map((b) => (b.id === activeBusiness.id ? { ...b, name: values.name } : b)),
+      );
+      setActiveBusiness((current) => (current ? { ...current, name: values.name } : current));
+      await loadBusinessData({ ...activeBusiness, name: values.name });
+    });
+  }
+
   async function signOut() {
     await authClient.signOut();
     setUser(null);
@@ -1207,6 +1233,13 @@ function Index() {
 
   const canManage = role === "owner" || role === "manager";
   const insights = analyseStock(stockRows ?? []);
+  const vat: VatSettings = settings
+    ? {
+        registered: settings.vat_registered,
+        rate: settings.vat_rate,
+        inclusive: settings.prices_include_vat,
+      }
+    : NO_VAT;
   const activeProducts = products.filter((product) => product.active);
 
   return (
@@ -1221,6 +1254,7 @@ function Index() {
       userEmail={user.email ?? ""}
       onSignOut={signOut}
       canManage={canManage}
+      isOwner={role === "owner"}
     >
       {!activeBusiness ? (
         loadError ? (
@@ -1269,11 +1303,19 @@ function Index() {
           onCustomerChange={setPosCustomerId}
           onQuickAddCustomer={() => setCustomerForm("new")}
           requireShift={requireShift}
+          vat={vat}
           openShift={openShiftInfo}
           onOpenShifts={() => setActivePage("shifts")}
           loading={loading}
           saving={saving}
           onComplete={completeSale}
+        />
+      ) : activePage === "settings" && role === "owner" && settings ? (
+        <Settings
+          key={activeBusiness.id}
+          settings={settings}
+          saving={saving}
+          onSave={(values) => void saveSettings(values)}
         />
       ) : activePage === "shifts" ? (
         <Shifts
@@ -1384,6 +1426,7 @@ function Index() {
       )}
       {showProductForm && (
         <ProductForm
+          vatRegistered={vat.registered}
           categories={categories}
           suppliers={suppliers}
           saving={saving}
@@ -1393,6 +1436,7 @@ function Index() {
       )}
       {editingProduct && (
         <ProductForm
+          vatRegistered={vat.registered}
           product={editingProduct}
           categories={categories}
           suppliers={suppliers}

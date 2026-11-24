@@ -153,6 +153,7 @@ export function CategoryForm({
 }
 
 export function ProductForm({
+  vatRegistered,
   product,
   categories,
   suppliers,
@@ -160,6 +161,7 @@ export function ProductForm({
   onClose,
   saving,
 }: {
+  vatRegistered: boolean;
   product?: Product | null;
   categories: Category[];
   suppliers: Supplier[];
@@ -225,6 +227,22 @@ export function ProductForm({
             </select>
           </Field>
         </div>
+        {vatRegistered && (
+          <Field
+            label="VAT class"
+            hint="Standard-rated goods carry VAT. Zero-rated and exempt goods do not."
+          >
+            <select
+              name="taxClass"
+              className={selectClass}
+              defaultValue={product?.tax_class ?? "standard"}
+            >
+              <option value="standard">Standard rated</option>
+              <option value="zero_rated">Zero rated</option>
+              <option value="exempt">Exempt</option>
+            </select>
+          </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Cost price">
             <Input

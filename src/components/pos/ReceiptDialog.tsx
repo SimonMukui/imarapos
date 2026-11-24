@@ -17,24 +17,35 @@ type Props = {
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
+/** One line describing VAT on a receipt, empty when the sale carried none. */
+function vatLine(r: Receipt): string {
+  const { tax_total, vat_rate, vat_inclusive } = r.sale;
+  if (vat_rate === null || tax_total <= 0) return "";
+  return `${vat_inclusive ? "Includes VAT" : "VAT"} ${vat_rate}%: ${formatKes(tax_total)}`;
+}
+
 export function receiptText(r: Receipt): string {
   const lines = r.items.map(
     (i) => `${formatQuantity(i.quantity)} x ${i.name}  ${formatKes(i.line_total)}`,
   );
   return [
-    r.business,
+    r.business.name,
+    r.business.address ?? "",
+    r.business.phone ? `Tel ${r.business.phone}` : "",
+    r.business.kra_pin ? `PIN ${r.business.kra_pin}` : "",
     `Receipt ${r.sale.receipt_no ?? ""}`,
     when(r.sale.created_at),
     "",
     ...lines,
     "",
     r.sale.discount_total > 0 ? `Discount: ${formatKes(r.sale.discount_total)}` : "",
+    vatLine(r),
     `TOTAL: ${formatKes(r.sale.total)}`,
     r.sale.credit_outstanding > 0
       ? `Balance due${r.sale.due_date ? ` by ${r.sale.due_date}` : ""}: ${formatKes(r.sale.credit_outstanding)}`
       : "",
     "",
-    "Thank you for shopping with us.",
+    r.business.footer ?? "Thank you for shopping with us.",
   ]
     .filter((line, index, all) => line !== "" || all[index - 1] !== "")
     .join("\n");
@@ -103,7 +114,10 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
         <>
           <div className="receipt-print mx-auto w-full max-w-[22rem] rounded-xl border bg-white p-5 font-mono text-[13px] leading-relaxed text-black">
             <div className="text-center">
-              <p className="text-base font-bold">{r.business}</p>
+              <p className="text-base font-bold">{r.business.name}</p>
+              {r.business.address && <p>{r.business.address}</p>}
+              {r.business.phone && <p>Tel {r.business.phone}</p>}
+              {r.business.kra_pin && <p>PIN {r.business.kra_pin}</p>}
               <p>Receipt {r.sale.receipt_no}</p>
               <p>{when(r.sale.created_at)}</p>
               {r.customer && <p>Customer: {r.customer}</p>}
@@ -139,10 +153,22 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
                 <span>-{formatKes(r.sale.discount_total)}</span>
               </div>
             )}
+            {r.sale.vat_rate !== null && r.sale.vat_inclusive === false && r.sale.tax_total > 0 && (
+              <div className="flex justify-between">
+                <span>VAT {r.sale.vat_rate}%</span>
+                <span>+{formatKes(r.sale.tax_total)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-base font-bold">
               <span>TOTAL</span>
               <span>{formatKes(r.sale.total)}</span>
             </div>
+            {r.sale.vat_rate !== null && r.sale.vat_inclusive && r.sale.tax_total > 0 && (
+              <div className="flex justify-between text-black/70">
+                <span>Includes VAT {r.sale.vat_rate}%</span>
+                <span>{formatKes(r.sale.tax_total)}</span>
+              </div>
+            )}
             {r.payments.map((payment, index) => (
               <div key={index}>
                 <div className="flex justify-between">
@@ -184,7 +210,7 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
                 <span>-{formatKes(r.refunded)}</span>
               </div>
             )}
-            <p className="mt-4 text-center">Thank you!</p>
+            <p className="mt-4 text-center">{r.business.footer ?? "Thank you!"}</p>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             {canRefund && refundable && (

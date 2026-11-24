@@ -7,7 +7,8 @@
 - [x] Staff invites (email-bound, 7-day, single-use links) and team management (roles, deactivate).
 - [x] Password reset by email.
 - [x] 3. Sales and checkout (cash): barcode/search, discounts, printable and WhatsApp receipts, returns/refunds, retry-safe sales, stock updated atomically.
-- [ ] 3b. Split payments, voids, tax/VAT settings, cashier discount limits.
+- [x] Business settings (profile, KRA PIN, receipt footer) and VAT: registration, rate, inclusive/exclusive prices, per-product tax class, VAT on receipts, VAT-exclusive revenue in reports.
+- [ ] 3b. Split payments across methods, voids, cashier discount limits.
 - [x] 4. Customers: address book, purchase history, top spenders/frequent, credit limits and terms, credit sales (cash + credit split), credit ledger and statements, oldest-first repayments, overdue blocking, credit ageing, WhatsApp reminders, credit-aware refunds.
 - [ ] 4b. Opening balances for existing debtors, write-offs, customer groups/discounts, loyalty points (ideas from NexoPOS/OpenTill).
 - [ ] 5. Payments: cash, card, bank transfer, M-Pesa Daraja with reconciliation.

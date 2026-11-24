@@ -95,7 +95,19 @@ export type ProductRow = {
   selling_price: number;
   low_stock_threshold: number;
   active: boolean;
+  tax_class: "standard" | "zero_rated" | "exempt";
   quantity_on_hand: number | null;
+};
+export type BusinessSettings = {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  kra_pin: string | null;
+  receipt_footer: string | null;
+  vat_registered: boolean;
+  vat_rate: number;
+  prices_include_vat: boolean;
 };
 export type SupplierRow = {
   id: string;
@@ -113,7 +125,7 @@ export const loadBusinessData = createServerFn({ method: "POST" })
     run(data.token, data.businessId, ANYONE, async (db) => {
       const products = await db.query(
         `SELECT p.id, p.name, p.sku, p.barcode, p.category_id, p.supplier_id, CASE WHEN app_role() IN ('owner', 'manager') THEN p.cost_price::float8 END AS cost_price, p.selling_price::float8 AS selling_price,
-                p.low_stock_threshold::float8 AS low_stock_threshold, p.active, i.quantity_on_hand::float8 AS quantity_on_hand
+                p.low_stock_threshold::float8 AS low_stock_threshold, p.active, p.tax_class, i.quantity_on_hand::float8 AS quantity_on_hand
            FROM products p LEFT JOIN inventory i ON i.product_id = p.id AND i.business_id = p.business_id
           ORDER BY p.active DESC, p.name`,
       );
@@ -126,17 +138,23 @@ export const loadBusinessData = createServerFn({ method: "POST" })
       const role = (await db.query("SELECT app_role() AS role")).rows[0].role as Role;
       const sales = await db.query(
         `SELECT (SELECT count(*)::int FROM sales WHERE status IN ('completed', 'refunded')) AS count,
-                ((SELECT COALESCE(sum(total), 0) FROM sales WHERE status IN ('completed', 'refunded'))
-                 - (SELECT COALESCE(sum(amount), 0) FROM refunds))::float8 AS revenue`,
+                (SELECT COALESCE(sum(CASE WHEN s.total = 0 THEN 0
+                          ELSE (s.total - s.tax_total) * (s.total - COALESCE(r.refunded, 0)) / s.total END), 0)
+                   FROM sales s LEFT JOIN (SELECT sale_id, sum(amount) AS refunded FROM refunds GROUP BY sale_id) r ON r.sale_id = s.id
+                  WHERE s.status IN ('completed', 'refunded'))::float8 AS revenue`,
       );
       const customers = await db.query("SELECT count(*)::int AS count FROM customers");
       const trend = await db.query(
         `SELECT to_char((created_at AT TIME ZONE 'Africa/Nairobi')::date, 'YYYY-MM-DD') AS bucket,
                 (count(*) FILTER (WHERE status = 'completed'))::int AS sales,
-                sum(total - COALESCE((SELECT sum(amount) FROM refunds r WHERE r.sale_id = sales.id), 0))::float8 AS revenue
+                sum(CASE WHEN total = 0 THEN 0 ELSE (total - tax_total) * (total - COALESCE((SELECT sum(amount) FROM refunds r WHERE r.sale_id = sales.id), 0)) / total END)::float8 AS revenue
            FROM sales
           WHERE status IN ('completed', 'refunded') AND created_at >= now() - interval '15 days'
           GROUP BY 1 ORDER BY 1`,
+      );
+      const settings = await db.query(
+        `SELECT name, phone, email, address, kra_pin, receipt_footer, vat_registered,
+                vat_rate::float8 AS vat_rate, prices_include_vat FROM businesses WHERE id = app_business()`,
       );
       const shiftInfo = await db.query(
         `SELECT (SELECT require_shift FROM businesses WHERE id = app_business()) AS require_shift,
@@ -156,6 +174,7 @@ export const loadBusinessData = createServerFn({ method: "POST" })
         customersCount: customers.rows[0].count as number,
         creditOutstanding: credit.rows[0].outstanding as number,
         creditOverdue: credit.rows[0].overdue as number,
+        settings: settings.rows[0] as BusinessSettings,
         requireShift: shiftInfo.rows[0].require_shift as boolean,
         openShift: shiftInfo.rows[0].open_shift as { id: string; opened_at: string } | null,
         trend: trend.rows.map((row) => ({
@@ -194,6 +213,7 @@ const productFields = {
   costPrice: z.number().finite().min(0),
   sellingPrice: z.number().finite().min(0),
   lowStockThreshold: z.number().finite().min(0),
+  taxClass: z.enum(["standard", "zero_rated", "exempt"]),
 };
 
 export const createProduct = createServerFn({ method: "POST" })
@@ -214,8 +234,11 @@ export const createProduct = createServerFn({ method: "POST" })
           data.initialStock,
         ])
       ).rows[0].id as string;
-      if (data.supplierId)
-        await db.query("UPDATE products SET supplier_id = $2 WHERE id = $1", [id, data.supplierId]);
+      await db.query("UPDATE products SET supplier_id = $2, tax_class = $3 WHERE id = $1", [
+        id,
+        data.supplierId,
+        data.taxClass,
+      ]);
       return id;
     }),
   );
@@ -235,9 +258,10 @@ export const updateProduct = createServerFn({ method: "POST" })
         data.lowStockThreshold,
         data.active,
       ]);
-      await db.query("UPDATE products SET supplier_id = $2 WHERE id = $1", [
+      await db.query("UPDATE products SET supplier_id = $2, tax_class = $3 WHERE id = $1", [
         data.productId,
         data.supplierId,
+        data.taxClass,
       ]);
       return true as const;
     }),
@@ -456,7 +480,14 @@ export type SaleListRow = {
 };
 
 export type Receipt = {
-  business: string;
+  business: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    kra_pin: string | null;
+    footer: string | null;
+  };
   customer: string | null;
   sale: {
     id: string;
@@ -469,6 +500,9 @@ export type Receipt = {
     salesperson: string | null;
     due_date: string | null;
     credit_outstanding: number;
+    tax_total: number;
+    vat_rate: number | null;
+    vat_inclusive: boolean | null;
   };
   items: {
     id: string;
@@ -514,7 +548,8 @@ export const getReceipt = createServerFn({ method: "POST" })
                 s.discount_total::float8 AS discount_total, s.total::float8 AS total,
                 to_char(s.due_date, 'YYYY-MM-DD') AS due_date, s.credit_outstanding::float8 AS credit_outstanding,
                 member_name(s.salesperson_id) AS salesperson,
-                (SELECT name FROM businesses WHERE id = s.business_id) AS business,
+                s.tax_total::float8 AS tax_total, s.vat_rate::float8 AS vat_rate, s.vat_inclusive,
+                (SELECT row_to_json(b) FROM (SELECT name, phone, email, address, kra_pin, receipt_footer AS footer FROM businesses WHERE id = s.business_id) b) AS business,
                 (SELECT name FROM customers c WHERE c.id = s.customer_id) AS customer
            FROM sales s WHERE s.id = $1 AND ($2::boolean OR s.salesperson_id = app_user())`,
         [data.saleId, role !== "cashier"],
@@ -536,7 +571,7 @@ export const getReceipt = createServerFn({ method: "POST" })
       );
       const row = sale.rows[0];
       return {
-        business: row.business as string,
+        business: row.business as Receipt["business"],
         customer: row.customer as string | null,
         sale: {
           id: row.id,
@@ -549,6 +584,9 @@ export const getReceipt = createServerFn({ method: "POST" })
           salesperson: row.salesperson,
           due_date: row.due_date,
           credit_outstanding: row.credit_outstanding,
+          tax_total: row.tax_total,
+          vat_rate: row.vat_rate,
+          vat_inclusive: row.vat_inclusive,
         },
         items: items.rows,
         payments: payments.rows,
@@ -836,6 +874,7 @@ export type ReportData = {
     discounts: number;
     refunds: number;
     revenue: number;
+    vat: number;
     cogs: number;
     gross_profit: number;
     expenses: number;
@@ -869,7 +908,7 @@ const rangeFields = { from: dateString, to: dateString };
 /** Sales in the range, net of refunds, with cost of goods net of returns. Dates are Nairobi calendar days. */
 const NET_SALES = `
   s AS (
-    SELECT id, total, subtotal, discount_total, salesperson_id, status,
+    SELECT id, total, tax_total, subtotal, discount_total, salesperson_id, status,
            (created_at AT TIME ZONE 'Africa/Nairobi')::date AS d
       FROM sales
      WHERE status IN ('completed', 'refunded')
@@ -880,7 +919,8 @@ const NET_SALES = `
           FROM sale_items WHERE sale_id IN (SELECT id FROM s) GROUP BY sale_id),
   n AS (
     SELECT s.*, COALESCE(r.amount, 0) AS refunded, COALESCE(c.cogs, 0) AS cogs, COALESCE(c.units, 0) AS units,
-           s.total - COALESCE(r.amount, 0) AS net
+           s.total - COALESCE(r.amount, 0) AS net,
+           CASE WHEN s.total = 0 THEN 0 ELSE (s.total - s.tax_total) * (s.total - COALESCE(r.amount, 0)) / s.total END AS net_ex
       FROM s LEFT JOIN r ON r.sale_id = s.id LEFT JOIN c ON c.sale_id = s.id)`;
 
 export const getReport = createServerFn({ method: "POST" })
@@ -894,7 +934,7 @@ export const getReport = createServerFn({ method: "POST" })
         `WITH ${NET_SALES}
          SELECT count(*) FILTER (WHERE status = 'completed')::int AS sales,
                 COALESCE(sum(subtotal), 0)::float8 AS gross_sales, COALESCE(sum(discount_total), 0)::float8 AS discounts,
-                COALESCE(sum(refunded), 0)::float8 AS refunds, COALESCE(sum(net), 0)::float8 AS revenue,
+                COALESCE(sum(refunded), 0)::float8 AS refunds, COALESCE(sum(net_ex), 0)::float8 AS revenue, COALESCE(sum(net - net_ex), 0)::float8 AS vat,
                 COALESCE(sum(cogs), 0)::float8 AS cogs, COALESCE(sum(units), 0)::float8 AS units
            FROM n`,
         range,
@@ -903,7 +943,7 @@ export const getReport = createServerFn({ method: "POST" })
         `WITH ${NET_SALES}
          SELECT to_char(date_trunc($3::text, d::timestamp)::date, 'YYYY-MM-DD') AS bucket,
                 (count(*) FILTER (WHERE status = 'completed'))::int AS sales,
-                sum(net)::float8 AS revenue, sum(net - cogs)::float8 AS profit
+                sum(net_ex)::float8 AS revenue, sum(net_ex - cogs)::float8 AS profit
            FROM n GROUP BY 1 ORDER BY 1`,
         [...range, data.granularity],
       );
@@ -913,7 +953,7 @@ export const getReport = createServerFn({ method: "POST" })
          SELECT i.product_id AS id, max(i.product_name) AS name, max(i.product_sku) AS sku,
                 sum(i.quantity - i.returned_quantity)::float8 AS units,
                 sum(CASE WHEN i.quantity = 0 OR ls.line_sum = 0 THEN 0
-                         ELSE i.line_total * (i.quantity - i.returned_quantity) / i.quantity * s.total / ls.line_sum END)::float8 AS revenue,
+                         ELSE i.line_total * (i.quantity - i.returned_quantity) / i.quantity * (s.total - s.tax_total) / ls.line_sum END)::float8 AS revenue,
                 sum((i.quantity - i.returned_quantity) * i.unit_cost)::float8 AS cost
            FROM sale_items i JOIN s ON s.id = i.sale_id JOIN ls ON ls.sale_id = i.sale_id
           GROUP BY i.product_id HAVING sum(i.quantity - i.returned_quantity) > 0
@@ -923,7 +963,7 @@ export const getReport = createServerFn({ method: "POST" })
       const staff = await db.query(
         `WITH ${NET_SALES}
          SELECT salesperson_id AS id, member_name(salesperson_id) AS name,
-                (count(*) FILTER (WHERE status = 'completed'))::int AS sales, sum(net)::float8 AS revenue
+                (count(*) FILTER (WHERE status = 'completed'))::int AS sales, sum(net_ex)::float8 AS revenue
            FROM n GROUP BY salesperson_id ORDER BY revenue DESC`,
         range,
       );
@@ -953,6 +993,7 @@ export const getReport = createServerFn({ method: "POST" })
           discounts: t.discounts,
           refunds: t.refunds,
           revenue: t.revenue,
+          vat: t.vat,
           cogs: t.cogs,
           gross_profit: grossProfit,
           expenses: r2(expenseTotal),
@@ -1461,5 +1502,59 @@ export const setRequireShift = createServerFn({ method: "POST" })
         [userId, JSON.stringify({ value: data.value })],
       );
       return data.value;
+    }),
+  );
+
+// ---- Business settings ---------------------------------------------------------------------------
+
+export const saveBusinessSettings = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      ...inBusiness,
+      name: z.string().trim().min(1).max(120),
+      phone: z.string().trim().max(40).nullable(),
+      email: z.string().trim().max(160).nullable(),
+      address: z.string().trim().max(300).nullable(),
+      kraPin: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{6,15}$/, "Enter a valid KRA PIN, for example A123456789B")
+        .nullable(),
+      receiptFooter: z.string().trim().max(200).nullable(),
+      vatRegistered: z.boolean(),
+      vatRate: z.number().finite().min(0).max(100),
+      pricesIncludeVat: z.boolean(),
+    }),
+  )
+  .handler(({ data }) =>
+    run(data.token, data.businessId, ["owner"], async (db, userId) => {
+      await db.query(
+        `UPDATE businesses SET name = $1, phone = $2, email = $3, address = $4, kra_pin = $5, receipt_footer = $6,
+                vat_registered = $7, vat_rate = $8, prices_include_vat = $9, updated_at = now() WHERE id = app_business()`,
+        [
+          data.name,
+          data.phone,
+          data.email,
+          data.address,
+          data.kraPin,
+          data.receiptFooter,
+          data.vatRegistered,
+          data.vatRate,
+          data.pricesIncludeVat,
+        ],
+      );
+      await db.query(
+        "INSERT INTO audit_logs (business_id, actor_id, action, entity, detail) VALUES (app_business(), $1, 'business.settings', 'business', $2::jsonb)",
+        [
+          userId,
+          JSON.stringify({
+            vat_registered: data.vatRegistered,
+            vat_rate: data.vatRate,
+            prices_include_vat: data.pricesIncludeVat,
+          }),
+        ],
+      );
+      return true as const;
     }),
   );

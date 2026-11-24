@@ -17,8 +17,7 @@ import type { CustomerRow } from "@/api/functions";
 import {
   addToCart,
   canComplete,
-  cartSubtotal,
-  cartTotal,
+  cartAmounts,
   cashDue,
   changeDue,
   lineTotal,
@@ -27,6 +26,7 @@ import {
   type CartLine,
 } from "@/lib/cart";
 import { formatKes, formatQuantity } from "@/lib/format";
+import type { VatSettings } from "@/lib/tax";
 import type { Product } from "./types";
 
 export type SaleRequest = {
@@ -45,6 +45,7 @@ type Props = {
   onCustomerChange: (id: string | null) => void;
   onQuickAddCustomer: () => void;
   requireShift: boolean;
+  vat: VatSettings;
   openShift: { id: string; opened_at: string } | null;
   onOpenShifts: () => void;
   loading: boolean;
@@ -62,6 +63,7 @@ export function POS({
   onCustomerChange,
   onQuickAddCustomer,
   requireShift,
+  vat,
   openShift,
   onOpenShifts,
   loading,
@@ -99,8 +101,9 @@ export function POS({
   }, [customers, customerQuery]);
 
   const discountValue = Number(discount) || 0;
-  const subtotal = cartSubtotal(lines);
-  const total = cartTotal(lines, discountValue);
+  const amounts = cartAmounts(lines, discountValue, vat);
+  const subtotal = amounts.subtotal;
+  const total = amounts.total;
   const hasCredit = (customer?.credit_limit ?? 0) > 0;
   const blocked = (customer?.overdue ?? 0) > 0;
   const available = customer ? Math.max(0, (customer.credit_limit ?? 0) - customer.balance) : 0;
@@ -112,7 +115,7 @@ export function POS({
   const gated = requireShift && !openShift;
   const ready =
     !gated &&
-    canComplete(lines, discountValue, tenderedValue, creditValue) &&
+    canComplete(lines, discountValue, tenderedValue, creditValue, vat) &&
     creditValue <= available &&
     !saving;
 
@@ -124,6 +127,7 @@ export function POS({
         sku: product.sku,
         unitPrice: product.selling_price,
         maxQuantity: stockOf(product),
+        taxClass: product.tax_class,
       }),
     );
     searchRef.current?.focus();
@@ -412,13 +416,24 @@ export function POS({
               placeholder="0"
             />
           </label>
-          {discountValue > subtotal && (
+          {amounts.discountTooLarge && (
             <p className="text-xs text-rose-600">The discount is more than the subtotal.</p>
+          )}
+          {vat.registered && !vat.inclusive && amounts.tax > 0 && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">VAT {vat.rate}%</span>
+              <span className="tabular-nums">{formatKes(amounts.tax)}</span>
+            </div>
           )}
           <div className="flex justify-between border-t pt-3 text-base font-semibold">
             <span>Total</span>
             <span className="tabular-nums">{formatKes(total)}</span>
           </div>
+          {vat.registered && vat.inclusive && amounts.tax > 0 && (
+            <p className="-mt-1 text-right text-xs text-muted-foreground">
+              Includes VAT {vat.rate}%: {formatKes(amounts.tax)}
+            </p>
+          )}
 
           {customer && hasCredit && !blocked && total > 0 && (
             <div className="space-y-2 border-t pt-3">
