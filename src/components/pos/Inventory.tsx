@@ -3,6 +3,7 @@ import { LoaderCircle, PackagePlus, Pencil, Search, SlidersHorizontal, Tags } fr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatKes, formatQuantity, stockState } from "@/lib/format";
+import { RowMenu } from "./RowMenu";
 import type { Category, Product } from "./types";
 
 type Props = {
@@ -49,13 +50,14 @@ export function Inventory(p: Props) {
           </p>
         </div>
         {p.canManage && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={p.onAddCategory}>
-              <Tags /> Add category
-            </Button>
+          <div className="flex items-center gap-1">
             <Button onClick={p.onAddProduct}>
               <PackagePlus /> Add product
             </Button>
+            <RowMenu
+              label="More inventory actions"
+              items={[{ label: "Add category", icon: Tags, onSelect: p.onAddCategory }]}
+            />
           </div>
         )}
       </div>
@@ -167,16 +169,18 @@ export function Inventory(p: Props) {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         {p.canManage && (
-                          <span className="inline-flex gap-2">
-                            <Button size="sm" variant="ghost" onClick={() => p.onEdit(x)}>
-                              <Pencil /> Edit
-                            </Button>
-                            {x.active && (
-                              <Button size="sm" variant="outline" onClick={() => p.onAdjust(x)}>
-                                <SlidersHorizontal /> Adjust
-                              </Button>
-                            )}
-                          </span>
+                          <RowMenu
+                            label={`Actions for ${x.name}`}
+                            items={[
+                              {
+                                label: "Adjust stock",
+                                icon: SlidersHorizontal,
+                                onSelect: () => p.onAdjust(x),
+                                hidden: !x.active,
+                              },
+                              { label: "Edit product", icon: Pencil, onSelect: () => p.onEdit(x) },
+                            ]}
+                          />
                         )}
                       </td>
                     </tr>
@@ -210,16 +214,18 @@ export function Inventory(p: Props) {
                         {formatQuantity(qty)} in stock · {formatKes(x.selling_price)}
                       </span>
                       {p.canManage && (
-                        <span className="flex gap-2">
-                          <Button size="sm" variant="ghost" onClick={() => p.onEdit(x)}>
-                            <Pencil /> Edit
-                          </Button>
-                          {x.active && (
-                            <Button size="sm" variant="outline" onClick={() => p.onAdjust(x)}>
-                              <SlidersHorizontal /> Adjust
-                            </Button>
-                          )}
-                        </span>
+                        <RowMenu
+                          label={`Actions for ${x.name}`}
+                          items={[
+                            {
+                              label: "Adjust stock",
+                              icon: SlidersHorizontal,
+                              onSelect: () => p.onAdjust(x),
+                              hidden: !x.active,
+                            },
+                            { label: "Edit product", icon: Pencil, onSelect: () => p.onEdit(x) },
+                          ]}
+                        />
                       )}
                     </div>
                   </li>

@@ -20,8 +20,10 @@ export type SettingsValues = {
 
 type Props = {
   settings: BusinessSettings;
+  requireShift: boolean;
   saving: boolean;
   onSave: (values: SettingsValues) => void;
+  onToggleRequire: (value: boolean) => void;
 };
 
 function Section({
@@ -60,7 +62,7 @@ function Field({
   );
 }
 
-export function Settings({ settings: s, saving, onSave }: Props) {
+export function Settings({ settings: s, requireShift, saving, onSave, onToggleRequire }: Props) {
   const [registered, setRegistered] = useState(s.vat_registered);
   const [rate, setRate] = useState(String(s.vat_rate));
   const [inclusive, setInclusive] = useState(s.prices_include_vat);
@@ -151,6 +153,27 @@ export function Settings({ settings: s, saving, onSave }: Props) {
             placeholder="Thank you for shopping with us!"
           />
         </Field>
+      </Section>
+
+      <Section title="Cash handling">
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={requireShift}
+            onChange={(e) => onToggleRequire(e.target.checked)}
+            className="mt-0.5 size-4 accent-emerald-700"
+          />
+          <span>
+            <span className="block text-sm font-medium">
+              Require an open shift to sell or handle cash
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Sales, cash refunds and cash repayments are blocked until the person opens a shift, so
+              every cash movement is tied to a drawer count. This switch applies immediately,
+              without pressing Save.
+            </span>
+          </span>
+        </label>
       </Section>
 
       <Section title="VAT" hint="Turn this on only if your business is registered for VAT.">

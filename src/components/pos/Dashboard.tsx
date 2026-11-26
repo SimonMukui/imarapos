@@ -47,21 +47,21 @@ export function Dashboard(p: Props) {
       value: formatKes(p.revenue),
       note: `${p.salesCount} completed ${p.salesCount === 1 ? "sale" : "sales"}`,
       icon: Wallet,
-      tone: "bg-emerald-100 text-emerald-700",
+      tone: "bg-primary/10 text-primary",
     },
     {
       label: p.canManage ? "Stock value (at cost)" : "Stock value (at selling price)",
       value: formatKes(stockValue),
       note: `${p.products.length} ${p.products.length === 1 ? "product" : "products"}`,
       icon: Boxes,
-      tone: "bg-sky-100 text-sky-700",
+      tone: "bg-primary/10 text-primary",
     },
     {
       label: "Needs restocking",
       value: String(low.length),
       note: low.length ? "Low or out of stock" : "All stock levels healthy",
       icon: AlertTriangle,
-      tone: low.length ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700",
+      tone: low.length ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary",
     },
     {
       label: "Credit owed",
@@ -71,7 +71,7 @@ export function Dashboard(p: Props) {
           ? `${formatKes(p.creditOverdue)} overdue`
           : `${p.customersCount} ${p.customersCount === 1 ? "customer" : "customers"}`,
       icon: Users,
-      tone: p.creditOverdue > 0 ? "bg-rose-100 text-rose-700" : "bg-violet-100 text-violet-700",
+      tone: p.creditOverdue > 0 ? "bg-rose-100 text-rose-700" : "bg-primary/10 text-primary",
     },
   ];
   return (
@@ -124,7 +124,7 @@ export function Dashboard(p: Props) {
               return (
                 <li key={String(title)} className="rounded-xl border bg-background p-4">
                   <span
-                    className={`flex size-8 items-center justify-center rounded-lg ${done ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}
+                    className={`flex size-8 items-center justify-center rounded-lg ${done ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
                   >
                     <I size={16} />
                   </span>

@@ -19,7 +19,6 @@ type Props = {
   breakdown: ShiftBreakdown | null;
   shifts: ShiftRow[];
   requireShift: boolean;
-  isOwner: boolean;
   canManage: boolean;
   userId: string;
   loading: boolean;
@@ -31,7 +30,6 @@ type Props = {
     reason: string | null,
   ) => Promise<boolean>;
   onCloseShift: (shiftId: string, counted: number, notes: string | null) => Promise<boolean>;
-  onToggleRequire: (value: boolean) => void;
   onView: (shiftId: string) => void;
 };
 
@@ -39,7 +37,7 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" });
 const TONE = {
   ok: "bg-emerald-100 text-emerald-700",
-  over: "bg-sky-100 text-sky-700",
+  over: "bg-amber-100 text-amber-700",
   short: "bg-rose-100 text-rose-700",
 } as const;
 
@@ -166,24 +164,6 @@ export function Shifts(p: Props) {
             </Button>
           </form>
         </section>
-      )}
-
-      {p.isOwner && (
-        <label className="flex items-start gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm">
-          <input
-            type="checkbox"
-            checked={p.requireShift}
-            onChange={(e) => p.onToggleRequire(e.target.checked)}
-            className="mt-0.5 size-4 accent-emerald-700"
-          />
-          <span>
-            <span className="block font-medium">Require an open shift to sell or handle cash</span>
-            <span className="text-xs text-muted-foreground">
-              When on, sales, cash refunds and cash repayments are blocked until the person opens a
-              shift. Every cash movement is then tied to a drawer count.
-            </span>
-          </span>
-        </label>
       )}
 
       {p.canManage && others.length > 0 && (

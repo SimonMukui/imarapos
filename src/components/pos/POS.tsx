@@ -76,6 +76,7 @@ export function POS({
   const [tendered, setTendered] = useState("");
   const [credit, setCredit] = useState("");
   const [picking, setPicking] = useState(false);
+  const [showDiscount, setShowDiscount] = useState(false);
   const [customerQuery, setCustomerQuery] = useState("");
   const clientUuid = useRef<string>(crypto.randomUUID());
   const searchRef = useRef<HTMLInputElement>(null);
@@ -155,6 +156,7 @@ export function POS({
     setTendered("");
     setCredit("");
     setQuery("");
+    setShowDiscount(false);
     onCustomerChange(null);
   };
 
@@ -403,19 +405,31 @@ export function POS({
             <span className="text-muted-foreground">Subtotal</span>
             <span className="tabular-nums">{formatKes(subtotal)}</span>
           </div>
-          <label className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Discount (KES)</span>
-            <Input
-              inputMode="decimal"
-              type="number"
-              min="0"
-              step="0.01"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-              className="h-8 w-28 text-right"
-              placeholder="0"
-            />
-          </label>
+          {showDiscount || discountValue > 0 ? (
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Discount (KES)</span>
+              <Input
+                autoFocus={showDiscount}
+                inputMode="decimal"
+                type="number"
+                min="0"
+                step="0.01"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                className="h-8 w-28 text-right"
+                placeholder="0"
+              />
+            </label>
+          ) : (
+            lines.length > 0 && (
+              <button
+                className="text-xs font-medium text-primary hover:underline"
+                onClick={() => setShowDiscount(true)}
+              >
+                Add a discount
+              </button>
+            )
+          )}
           {amounts.discountTooLarge && (
             <p className="text-xs text-rose-600">The discount is more than the subtotal.</p>
           )}

@@ -19,7 +19,7 @@ type Props = {
 
 const STATUS: Record<string, [string, string]> = {
   draft: ["Draft", "bg-muted text-muted-foreground"],
-  ordered: ["On order", "bg-sky-100 text-sky-700"],
+  ordered: ["On order", "bg-primary/10 text-primary"],
   received: ["Received", "bg-emerald-100 text-emerald-700"],
   cancelled: ["Cancelled", "bg-rose-100 text-rose-700"],
 };

@@ -798,7 +798,6 @@ function Index() {
       );
       if (!saleId) return;
       saved = true;
-      toast.success("Sale completed.");
       await loadBusinessData(activeBusiness);
       await loadCustomers(activeBusiness);
       await openReceipt(saleId);
@@ -1314,8 +1313,10 @@ function Index() {
         <Settings
           key={activeBusiness.id}
           settings={settings}
+          requireShift={requireShift}
           saving={saving}
           onSave={(values) => void saveSettings(values)}
+          onToggleRequire={(value) => void toggleRequireShift(value)}
         />
       ) : activePage === "shifts" ? (
         <Shifts
@@ -1323,7 +1324,6 @@ function Index() {
           breakdown={shiftState?.breakdown ?? null}
           shifts={shiftState?.shifts ?? []}
           requireShift={requireShift}
-          isOwner={role === "owner"}
           canManage={canManage}
           userId={user.id}
           loading={shiftsLoading && !shiftState}
@@ -1331,7 +1331,6 @@ function Index() {
           onOpenShift={(amount) => void startShift(amount)}
           onMovement={cashMovement}
           onCloseShift={endShift}
-          onToggleRequire={(value) => void toggleRequireShift(value)}
           onView={(id) => void viewShift(id)}
         />
       ) : activePage === "purchases" && canManage ? (
@@ -1496,7 +1495,10 @@ function Index() {
           onClose={() => setCustomerDetail(null)}
           onEdit={() => setCustomerForm(customerDetail.customer)}
           onDelete={() => void removeCustomer(customerDetail.customer)}
-          onOpenSale={(id) => void openReceipt(id)}
+          onOpenSale={(id) => {
+            setCustomerDetail(null);
+            void openReceipt(id);
+          }}
           onSaveTerms={(limit, days) => saveCreditTerms(customerDetail.customer.id, limit, days)}
           onPay={(amount, reference, clientUuid) =>
             payCredit(customerDetail.customer.id, amount, reference, clientUuid)

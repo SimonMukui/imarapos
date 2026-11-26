@@ -1,5 +1,6 @@
 import { LoaderCircle, Mail, MapPin, Pencil, Phone, Trash2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "./RowMenu";
 import type { Supplier } from "./types";
 
 type Props = {
@@ -56,22 +57,18 @@ export function Suppliers(p: Props) {
                   </p>
                 </div>
                 {p.canManage && (
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      onClick={() => p.onEdit(s)}
-                      aria-label={`Edit ${s.name}`}
-                      className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      onClick={() => p.onDelete(s)}
-                      aria-label={`Delete ${s.name}`}
-                      className="rounded-md p-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
+                  <RowMenu
+                    label={`Actions for ${s.name}`}
+                    items={[
+                      { label: "Edit supplier", icon: Pencil, onSelect: () => p.onEdit(s) },
+                      {
+                        label: "Delete supplier",
+                        icon: Trash2,
+                        onSelect: () => p.onDelete(s),
+                        danger: true,
+                      },
+                    ]}
+                  />
                 )}
               </div>
               <div className="mt-4 space-y-1.5 text-sm text-muted-foreground">

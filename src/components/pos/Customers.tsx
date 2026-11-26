@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Crown,
   LoaderCircle,
   Repeat,
@@ -27,6 +29,7 @@ const when = (iso: string | null) =>
 
 export function Customers({ customers, summary, loading, onAdd, onOpen }: Props) {
   const [query, setQuery] = useState("");
+  const [showInsights, setShowInsights] = useState(false);
   const rows = useMemo(() => {
     const term = query.trim().toLowerCase();
     return term
@@ -66,23 +69,7 @@ export function Customers({ customers, summary, loading, onAdd, onOpen }: Props)
       note: (summary?.overdue ?? 0) > 0 ? "Past the payment date" : "Nothing overdue",
       icon: AlertTriangle,
       tone:
-        (summary?.overdue ?? 0) > 0
-          ? "bg-rose-100 text-rose-700"
-          : "bg-emerald-100 text-emerald-700",
-    },
-    {
-      label: "Credit customers",
-      value: String(summary?.creditCustomers ?? 0),
-      note: "With a credit limit",
-      icon: Users,
-      tone: "bg-sky-100 text-sky-700",
-    },
-    {
-      label: "Customers",
-      value: String(customers.length),
-      note: "In your address book",
-      icon: UserPlus,
-      tone: "bg-violet-100 text-violet-700",
+        (summary?.overdue ?? 0) > 0 ? "bg-rose-100 text-rose-700" : "bg-primary/10 text-primary",
     },
   ];
   const aging = summary?.aging;
@@ -102,7 +89,8 @@ export function Customers({ customers, summary, loading, onAdd, onOpen }: Props)
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Customers</h1>
           <p className="text-sm text-muted-foreground">
-            Address book, purchase history and credit accounts.
+            {customers.length} {customers.length === 1 ? "customer" : "customers"}
+            {(summary?.creditCustomers ?? 0) > 0 && ` · ${summary?.creditCustomers} with credit`}
           </p>
         </div>
         <Button onClick={onAdd}>
@@ -110,7 +98,7 @@ export function Customers({ customers, summary, loading, onAdd, onOpen }: Props)
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         {cards.map(({ label, value, note, icon: Icon, tone }) => (
           <div key={label} className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
@@ -125,72 +113,93 @@ export function Customers({ customers, summary, loading, onAdd, onOpen }: Props)
         ))}
       </div>
 
-      {agingTotal > 0 && (
-        <section className="rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="font-semibold">Credit ageing</h2>
-          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted">
-            {buckets.map(
-              ([label, amount, color]) =>
-                amount > 0 && (
-                  <div
-                    key={label}
-                    className={color}
-                    style={{ width: `${(amount / agingTotal) * 100}%` }}
-                    title={`${label}: ${formatKes(amount)}`}
-                  />
-                ),
-            )}
-          </div>
-          <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-            {buckets.map(([label, amount, color]) => (
-              <li key={label} className="flex items-center gap-2">
-                <span className={`size-2.5 rounded-full ${color}`} />
-                <span className="text-muted-foreground">{label}</span>
-                <span className="ml-auto font-medium tabular-nums">{formatKes(amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {(agingTotal > 0 || topSpenders.length > 0 || mostFrequent.length > 0) && (
+        <div>
+          <button
+            onClick={() => setShowInsights(!showInsights)}
+            aria-expanded={showInsights}
+            className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+          >
+            {showInsights ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            {showInsights ? "Hide insights" : "Show credit ageing and top customers"}
+          </button>
+        </div>
       )}
 
-      {(topSpenders.length > 0 || mostFrequent.length > 0) && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {[
-            ["Top spenders", Crown, topSpenders.map((c) => [c, formatKes(c.total_spent)] as const)],
-            [
-              "Most frequent",
-              Repeat,
-              mostFrequent.map(
-                (c) => [c, `${c.orders} ${c.orders === 1 ? "visit" : "visits"}`] as const,
-              ),
-            ],
-          ].map(([title, Icon, list]) => {
-            const I = Icon as typeof Crown;
-            return (
-              <section key={String(title)} className="rounded-2xl border bg-card p-5 shadow-sm">
-                <h2 className="flex items-center gap-2 font-semibold">
-                  <I size={16} className="text-primary" /> {String(title)}
-                </h2>
-                <ol className="mt-3 space-y-2 text-sm">
-                  {(list as (readonly [CustomerRow, string])[]).map(([c, value], i) => (
-                    <li key={c.id}>
-                      <button
-                        onClick={() => onOpen(c)}
-                        className="flex w-full items-center gap-3 text-left hover:text-primary"
-                      >
-                        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-                          {i + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                        <span className="font-medium tabular-nums">{value}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            );
-          })}
-        </div>
+      {showInsights && (
+        <>
+          {agingTotal > 0 && (
+            <section className="rounded-2xl border bg-card p-5 shadow-sm">
+              <h2 className="font-semibold">Credit ageing</h2>
+              <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted">
+                {buckets.map(
+                  ([label, amount, color]) =>
+                    amount > 0 && (
+                      <div
+                        key={label}
+                        className={color}
+                        style={{ width: `${(amount / agingTotal) * 100}%` }}
+                        title={`${label}: ${formatKes(amount)}`}
+                      />
+                    ),
+                )}
+              </div>
+              <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
+                {buckets.map(([label, amount, color]) => (
+                  <li key={label} className="flex items-center gap-2">
+                    <span className={`size-2.5 rounded-full ${color}`} />
+                    <span className="text-muted-foreground">{label}</span>
+                    <span className="ml-auto font-medium tabular-nums">{formatKes(amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {(topSpenders.length > 0 || mostFrequent.length > 0) && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {[
+                [
+                  "Top spenders",
+                  Crown,
+                  topSpenders.map((c) => [c, formatKes(c.total_spent)] as const),
+                ],
+                [
+                  "Most frequent",
+                  Repeat,
+                  mostFrequent.map(
+                    (c) => [c, `${c.orders} ${c.orders === 1 ? "visit" : "visits"}`] as const,
+                  ),
+                ],
+              ].map(([title, Icon, list]) => {
+                const I = Icon as typeof Crown;
+                return (
+                  <section key={String(title)} className="rounded-2xl border bg-card p-5 shadow-sm">
+                    <h2 className="flex items-center gap-2 font-semibold">
+                      <I size={16} className="text-primary" /> {String(title)}
+                    </h2>
+                    <ol className="mt-3 space-y-2 text-sm">
+                      {(list as (readonly [CustomerRow, string])[]).map(([c, value], i) => (
+                        <li key={c.id}>
+                          <button
+                            onClick={() => onOpen(c)}
+                            className="flex w-full items-center gap-3 text-left hover:text-primary"
+                          >
+                            <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+                              {i + 1}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                            <span className="font-medium tabular-nums">{value}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       <div className="relative">

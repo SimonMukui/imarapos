@@ -37,10 +37,10 @@ const TABS = [
 ] as const;
 const VELOCITY: Record<Velocity, [string, string]> = {
   fast: ["Fast", "bg-emerald-100 text-emerald-700"],
-  normal: ["Steady", "bg-sky-100 text-sky-700"],
+  normal: ["Steady", "bg-muted text-muted-foreground"],
   slow: ["Slow", "bg-amber-100 text-amber-700"],
   dead: ["Dead", "bg-rose-100 text-rose-700"],
-  new: ["New", "bg-violet-100 text-violet-700"],
+  new: ["New", "bg-muted text-muted-foreground"],
 };
 const URGENCY = {
   out: ["Out of stock", "text-rose-600"],
@@ -130,31 +130,40 @@ export function Reports({ report, stock, loading, onLoadReport, onLoadStock }: P
             {label}
           </button>
         ))}
-        <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
-        <Input
-          type="date"
-          value={range.from}
-          max={todayInNairobi()}
-          onChange={(e) => {
-            setPreset("custom");
-            setRange({ ...range, from: e.target.value });
-          }}
-          className="h-9 w-40 bg-card"
-          aria-label="From"
-        />
-        <span className="text-sm text-muted-foreground">to</span>
-        <Input
-          type="date"
-          value={range.to}
-          max={todayInNairobi()}
-          onChange={(e) => {
-            setPreset("custom");
-            setRange({ ...range, to: e.target.value });
-          }}
-          className="h-9 w-40 bg-card"
-          aria-label="To"
-        />
-        {range.from > range.to && (
+        <button
+          onClick={() => setPreset("custom")}
+          className={`rounded-full border px-3 py-1.5 text-sm font-medium ${preset === "custom" ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+        >
+          Custom
+        </button>
+        {preset === "custom" && (
+          <>
+            <Input
+              type="date"
+              value={range.from}
+              max={todayInNairobi()}
+              onChange={(e) => {
+                setPreset("custom");
+                setRange({ ...range, from: e.target.value });
+              }}
+              className="h-9 w-40 bg-card"
+              aria-label="From"
+            />
+            <span className="text-sm text-muted-foreground">to</span>
+            <Input
+              type="date"
+              value={range.to}
+              max={todayInNairobi()}
+              onChange={(e) => {
+                setPreset("custom");
+                setRange({ ...range, to: e.target.value });
+              }}
+              className="h-9 w-40 bg-card"
+              aria-label="To"
+            />
+          </>
+        )}
+        {preset === "custom" && range.from > range.to && (
           <span className="text-xs text-rose-600">The start date is after the end date.</span>
         )}
       </div>
