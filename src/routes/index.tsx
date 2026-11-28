@@ -117,9 +117,9 @@ import type {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Kioo POS — Business dashboard" },
+      { title: "KiooPOS — Business dashboard" },
       { name: "description", content: "Sales, stock, and business operations in one clear view." },
-      { property: "og:title", content: "Kioo POS — Business dashboard" },
+      { property: "og:title", content: "KiooPOS — Business dashboard" },
       {
         property: "og:description",
         content: "Sales, stock, and business operations in one clear view.",
@@ -249,8 +249,8 @@ function Index() {
     const invite = params.get("invite");
     const reset = params.get("token");
     try {
-      if (invite) sessionStorage.setItem("imarapos_invite", invite);
-      setPendingInvite(sessionStorage.getItem("imarapos_invite"));
+      if (invite) sessionStorage.setItem("kioopos_invite", invite);
+      setPendingInvite(sessionStorage.getItem("kioopos_invite"));
     } catch {
       setPendingInvite(invite);
     }
@@ -666,7 +666,7 @@ function Index() {
 
   function hasPendingInvite() {
     try {
-      return Boolean(sessionStorage.getItem("imarapos_invite"));
+      return Boolean(sessionStorage.getItem("kioopos_invite"));
     } catch {
       return false;
     }
@@ -674,7 +674,7 @@ function Index() {
 
   function clearInvite() {
     try {
-      sessionStorage.removeItem("imarapos_invite");
+      sessionStorage.removeItem("kioopos_invite");
     } catch {
       /* storage unavailable */
     }

@@ -76,9 +76,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Kioo POS — Business dashboard" },
+      { title: "KiooPOS — Business dashboard" },
       { name: "description", content: "Sales, stock, and business operations in one clear view." },
-      { property: "og:title", content: "Kioo POS — Business dashboard" },
+      { property: "og:title", content: "KiooPOS — Business dashboard" },
       {
         property: "og:description",
         content: "Sales, stock, and business operations in one clear view.",

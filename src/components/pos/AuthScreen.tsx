@@ -70,9 +70,7 @@ export function AuthScreen(p: Props) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-emerald-100/60">
-          © {new Date().getFullYear()} Kioo POS
-        </p>
+        <p className="relative text-xs text-emerald-100/60">© {new Date().getFullYear()} KiooPOS</p>
       </section>
 
       <section className="flex items-center justify-center bg-background px-5 py-10">
@@ -169,7 +167,7 @@ export function AuthScreen(p: Props) {
               <p className="mt-6 text-center text-sm text-muted-foreground">
                 {p.mode === "signin" && (
                   <>
-                    New to Kioo POS?{" "}
+                    New to KiooPOS?{" "}
                     <button
                       type="button"
                       className="font-medium text-primary hover:underline"

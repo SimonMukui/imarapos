@@ -1,8 +1,10 @@
-# Kioo POS (Imarapos)
+# KiooPOS
 
 A multi-tenant POS and business-management app for SMEs in Kenya: inventory, suppliers, sales, customers, payments and reporting, with row-level data isolation per business.
 
 **Stack:** TanStack Start (React 19, Vite, Nitro) · Neon Postgres + Neon Auth (managed Better Auth) · Tailwind 4 + shadcn/ui · Vercel.
+
+> **Naming:** the product is called **KiooPOS**. Some infrastructure still carries the earlier project name `imarapos` (GitHub repository, Vercel project and URL, Neon project, database and role names). These are internal and unchanged on purpose, because renaming them would break sign-in and database access.
 
 ## Status
 Done: sign-in and password reset, business setup, roles, team invites, inventory (products, categories, stock adjustments with history, edit/archive), suppliers, cash and credit sales with receipts and refunds, customers with credit accounts and statements, expenses, reports and stock analytics, purchase orders with stock receiving, cashier shifts and cash drawer, business settings and VAT.
