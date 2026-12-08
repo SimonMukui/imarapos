@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/napi",
+      "config": {
+        "includeFiles": ["src/server/**", "db/migrations/**"]
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/^/_next/(.*)",
+      "dest": "/_next/$1"
+    },
+    {
+      "src": "/^/(.*)",
+      "dest": "/$1"
+    }
+  ],
+  "env": {
+    "DATABASE_URL": "@database_url",
+    "NEON_AUTH_URL": "@neon_auth_url",
+    "VITE_NEON_AUTH_URL": "@vite_neon_auth_url",
+    "VERCEL": "true"
+  }
+}

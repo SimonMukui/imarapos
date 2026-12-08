@@ -1,0 +1,48 @@
+# Node modules
+node_modules
+
+# Build outputs
+.output
+dist
+dist-ssr
+build
+
+# Git
+.git
+.gitignore
+
+# Environment files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Editor
+.vscode
+.idea
+*.swp
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.DS_Store
+
+# Logs
+*.log
+logs
+
+# Other
+.npm
+.yarn
+turbo
+*.lock
+bun.lock
+bunfig.toml
+
+# Wrangler (Cloudflare)
+.wrangler
+
+# TanStack
+.tanstack
+
+# OS files
+Thumbs.db
