@@ -1,0 +1,54 @@
+name: Deploy to Neon Functions
+
+on:
+  push:
+    branches:
+      - main
+      - prod
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ssh-key-strategy: always
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Install Neon CLI
+        uses: neonate/cli-action@v1
+        with:
+          version: latest
+
+      - name: Pull environment from Neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          neon env pull --branch production --force
+
+      - name: Deploy to Neon Functions
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          # Deploy using nitro's Serverless framework for Neon
+          npx nitro deploy --server https://ep-odd-unit-awn5edhi.compute.c-12.us-east-1.aws.neon.tech
+          echo "Deployment complete!"
