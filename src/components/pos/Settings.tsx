@@ -187,7 +187,7 @@ export function Settings({ settings: s, requireShift, saving, onSave, onToggleRe
             min="0"
             max="100"
             step="0.01"
-            defaultValue={String((s as any).max_discount_pct ?? 0)}
+            defaultValue={String((s as BusinessSettings).max_discount_pct ?? 0)}
             className="w-32"
           />
         </Field>

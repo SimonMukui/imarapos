@@ -15,4 +15,8 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  nitro: {
+    // Use Node.js preset for Neon Functions compatibility
+    preset: "node",
+  },
 });
