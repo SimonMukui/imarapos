@@ -656,7 +656,15 @@ export const createSale = createServerFn({ method: "POST" })
           await db.query(
             `INSERT INTO payments (business_id, sale_id, customer_id, method, status, amount, tendered, change_given, reference, paid_at, created_by)
              VALUES (app_business(), $1, $2, $3, 'confirmed', $4, $5, $6, $7, now(), app_user())`,
-            [saleId, data.customerId, p.method, p.amount, p.tendered ?? null, p.tendered ? p.tendered - p.amount : null, p.reference ?? null],
+            [
+              saleId,
+              data.customerId,
+              p.method,
+              p.amount,
+              p.tendered ?? null,
+              p.tendered ? p.tendered - p.amount : null,
+              p.reference ?? null,
+            ],
           );
         }
       }
@@ -688,12 +696,21 @@ export const addSalePayment = createServerFn({ method: "POST" })
       const { total, paid } = sale.rows[0] as { total: number; paid: number };
       const remaining = total - paid;
       if (data.amount > remaining + 0.01) {
-        throw Object.assign(new Error(`Payment exceeds remaining balance of ${remaining}`), { code: "P0001" });
+        throw Object.assign(new Error(`Payment exceeds remaining balance of ${remaining}`), {
+          code: "P0001",
+        });
       }
       await db.query(
         `INSERT INTO payments (business_id, sale_id, customer_id, method, status, amount, tendered, change_given, reference, paid_at, created_by)
          VALUES (app_business(), $1, (SELECT customer_id FROM sales WHERE id = $1), $2, 'confirmed', $3, $4, $5, $6, now(), app_user())`,
-        [data.saleId, data.method, data.amount, data.tendered ?? null, data.tendered ? data.tendered - data.amount : null, data.reference ?? null],
+        [
+          data.saleId,
+          data.method,
+          data.amount,
+          data.tendered ?? null,
+          data.tendered ? data.tendered - data.amount : null,
+          data.reference ?? null,
+        ],
       );
       return true as const;
     }),
