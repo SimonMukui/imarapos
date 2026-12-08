@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CustomerRow } from "@/api/functions";
 import {
   addToCart,
@@ -29,6 +30,15 @@ import { formatKes, formatQuantity } from "@/lib/format";
 import type { VatSettings } from "@/lib/tax";
 import type { Product } from "./types";
 
+export type PaymentMethod = "cash" | "mpesa" | "card" | "bank_transfer" | "credit";
+
+export type SalePayment = {
+  method: PaymentMethod;
+  amount: number;
+  tendered?: number;
+  reference?: string | null;
+};
+
 export type SaleRequest = {
   clientUuid: string;
   lines: CartLine[];
@@ -36,6 +46,7 @@ export type SaleRequest = {
   cashTendered: number;
   customerId: string | null;
   creditAmount: number;
+  payments?: SalePayment[];
 };
 
 type Props = {
@@ -114,11 +125,23 @@ export function POS({
   const tenderedValue = Number(tendered) || 0;
   const change = changeDue(total, tenderedValue, creditValue);
   const gated = requireShift && !openShift;
+
+  // Split payments state
+  const [payments, setPayments] = useState<SalePayment[]>([]);
+  const [showSplitPayments, setShowSplitPayments] = useState(false);
+
+  // Calculate total payments amount
+  const paymentsTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+  const remainingToPay = Math.max(0, total - creditValue - paymentsTotal);
+
   const ready =
     !gated &&
-    canComplete(lines, discountValue, tenderedValue, creditValue, vat) &&
+    lines.length > 0 &&
+    !amounts.discountTooLarge &&
+    creditValue >= 0 &&
+    creditValue <= total &&
     creditValue <= available &&
-    !saving;
+    (remainingToPay <= 0.01 || (tenderedValue >= remainingToPay && !showSplitPayments));
 
   const add = (product: Product) => {
     setLines((current) =>
@@ -166,12 +189,15 @@ export function POS({
       clientUuid: clientUuid.current,
       lines,
       discount: discountValue,
-      cashTendered: tenderedValue,
+      cashTendered: showSplitPayments ? 0 : tenderedValue,
       customerId,
       creditAmount: creditValue,
+      ...(showSplitPayments && payments.length > 0 ? { payments } : {}),
     });
     if (ok) {
       reset();
+      setPayments([]);
+      setShowSplitPayments(false);
       clientUuid.current = crypto.randomUUID();
       searchRef.current?.focus();
     }
@@ -486,44 +512,141 @@ export function POS({
           )}
 
           <div className="space-y-2 border-t pt-3">
-            <label className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Banknote size={15} /> Cash received
-              </span>
-              <Input
-                inputMode="decimal"
-                type="number"
-                min="0"
-                step="0.01"
-                value={tendered}
-                onChange={(e) => setTendered(e.target.value)}
-                className="h-9 w-32 text-right"
-                placeholder="0"
-              />
-            </label>
-            {due > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {quickCashOptions(due).map((amount) => (
-                  <button
-                    key={amount}
-                    onClick={() => setTendered(String(amount))}
-                    className="rounded-full border px-3 py-1 text-xs font-medium hover:bg-muted"
+            {showSplitPayments ? (
+              // Split payments UI
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Split payments</span>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowSplitPayments(false)}>
+                    Back to single payment
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Total: {formatKes(total)} {creditValue > 0 ? `· Credit: {formatKes(creditValue)}` : ""} · Remaining: {formatKes(remainingToPay)}
+                </p>
+                <ul className="divide-y max-h-40 overflow-y-auto">
+                  {payments.map((payment, index) => (
+                    <li key={index} className="flex items-center justify-between gap-3 p-3 text-sm">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs font-medium"
+                        >
+                          {payment.method.toUpperCase()}
+                        </span>
+                        <span className="font-medium">{formatKes(payment.amount)}</span>
+                        {payment.reference && (
+                          <span className="text-xs text-muted-foreground">{payment.reference}</span>
+                        )}
+                      </span>
+                      <button
+                        onClick={() => setPayments(payments.filter((_, i) => i !== index))}
+                        className="text-rose-600 hover:text-rose-700"
+                        aria-label="Remove payment"
+                      >
+                        <X size={14} />
+                      </button>
+                    </li>
+                  ))}
+                  {payments.length === 0 && (
+                    <li className="p-4 text-center text-sm text-muted-foreground">No payments added yet</li>
+                  )}
+                </ul>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2">
+                    <Select
+                      value={payments[payments.length - 1]?.method ?? "cash"}
+                      onValueChange={(v) => {}}
+                    >
+                      <SelectTrigger className="w-36">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="mpesa">M-Pesa</SelectItem>
+                        <SelectItem value="card">Card</SelectItem>
+                        <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                        {creditValue > 0 ? null : <SelectItem value="credit">Credit</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      inputMode="decimal"
+                      type="number"
+                      min="0.01"
+                      max={remainingToPay}
+                      step="0.01"
+                      placeholder="Amount"
+                      className="h-9 w-28 text-right"
+                      onChange={(e) => {
+                        const amount = Number(e.target.value) || 0;
+                        if (amount > 0 && amount <= remainingToPay) {
+                          const method = payments[payments.length - 1]?.method ?? "cash";
+                          setPayments([...payments, { method: method as PaymentMethod, amount }]);
+                        }
+                      }}
+                    />
+                  </label>
+                  {payments.length > 0 && remainingToPay > 0.01 && (
+                    <p className="text-xs text-amber-600">Remaining: {formatKes(remainingToPay)}</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              // Single payment UI (cash + credit)
+              <>
+                <label className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <Banknote size={15} /> Cash received
+                  </span>
+                  <Input
+                    inputMode="decimal"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={tendered}
+                    onChange={(e) => setTendered(e.target.value)}
+                    className="h-9 w-32 text-right"
+                    placeholder="0"
+                  />
+                </label>
+                {due > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {quickCashOptions(due).map((amount) => (
+                      <button
+                        key={amount}
+                        onClick={() => setTendered(String(amount))}
+                        className="rounded-full border px-3 py-1 text-xs font-medium hover:bg-muted"
+                      >
+                        {amount === due ? "Exact" : amount.toLocaleString("en-KE")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {creditValue > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Cash due now</span>
+                    <span className="font-medium tabular-nums">{formatKes(due)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Change</span>
+                  <span className="font-medium tabular-nums">{formatKes(change)}</span>
+                </div>
+                {total > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                      setShowSplitPayments(true);
+                      setPayments([]);
+                    }}
                   >
-                    {amount === due ? "Exact" : amount.toLocaleString("en-KE")}
-                  </button>
-                ))}
-              </div>
+                    Split payment (M-Pesa, Card, Bank Transfer)
+                  </Button>
+                )}
+              </>
             )}
-            {creditValue > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Cash due now</span>
-                <span className="font-medium tabular-nums">{formatKes(due)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Change</span>
-              <span className="font-medium tabular-nums">{formatKes(change)}</span>
-            </div>
           </div>
 
           <Button

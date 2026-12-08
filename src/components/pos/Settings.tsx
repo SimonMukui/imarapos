@@ -16,6 +16,7 @@ export type SettingsValues = {
   vatRegistered: boolean;
   vatRate: number;
   pricesIncludeVat: boolean;
+  maxDiscountPct: number;
 };
 
 type Props = {
@@ -79,6 +80,7 @@ export function Settings({ settings: s, requireShift, saving, onSave, onToggleRe
     if (!rateValid) return;
     const f = new FormData(event.currentTarget);
     const text = (key: string) => String(f.get(key) ?? "").trim() || null;
+    const maxDiscountPct = Number(f.get("maxDiscountPct") ?? "0");
     onSave({
       name: String(f.get("name") ?? "").trim(),
       phone: text("phone"),
@@ -89,6 +91,7 @@ export function Settings({ settings: s, requireShift, saving, onSave, onToggleRe
       vatRegistered: registered,
       vatRate: rateValue,
       pricesIncludeVat: inclusive,
+      maxDiscountPct: Number.isFinite(maxDiscountPct) ? maxDiscountPct : 0,
     });
   };
 
@@ -174,6 +177,20 @@ export function Settings({ settings: s, requireShift, saving, onSave, onToggleRe
             </span>
           </span>
         </label>
+        <Field
+          label="Max cashier discount (%)"
+          hint="Maximum discount percentage a cashier can apply to a sale. Set to 0 to disable discounts for cashiers. Managers and owners are not limited."
+        >
+          <Input
+            name="maxDiscountPct"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            defaultValue={String((s as any).max_discount_pct ?? 0)}
+            className="w-32"
+          />
+        </Field>
       </Section>
 
       <Section title="VAT" hint="Turn this on only if your business is registered for VAT.">

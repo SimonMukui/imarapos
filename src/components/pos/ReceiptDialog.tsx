@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LoaderCircle, MessageCircle, Printer, Undo2 } from "lucide-react";
+import { LoaderCircle, MessageCircle, Printer, Undo2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Receipt } from "@/api/functions";
@@ -9,8 +9,10 @@ import { Modal } from "./Forms";
 type Props = {
   receipt: Receipt;
   canRefund: boolean;
+  canVoid: boolean;
   saving: boolean;
   onRefund: (items: { saleItemId: string; quantity: number }[], reason: string) => void;
+  onVoid: (saleId: string, reason: string) => void;
   onClose: () => void;
 };
 
@@ -51,11 +53,14 @@ export function receiptText(r: Receipt): string {
     .join("\n");
 }
 
-export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose }: Props) {
+export function ReceiptDialog({ receipt: r, canRefund, canVoid, saving, onRefund, onVoid, onClose }: Props) {
   const [refunding, setRefunding] = useState(false);
+  const [voiding, setVoiding] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [voidReason, setVoidReason] = useState("");
   const refundable =
     r.sale.status === "completed" && r.items.some((i) => i.quantity - i.returned_quantity > 0);
+  const voidable = canVoid && (r.sale.status === "completed" || r.sale.status === "pending_payment");
 
   const submitRefund = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -66,8 +71,14 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
     if (items.length) onRefund(items, reason);
   };
 
+  const submitVoid = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get("voidReason") ?? "").trim();
+    if (reason) onVoid(r.sale.id, reason);
+  };
+
   return (
-    <Modal title={refunding ? "Return items" : "Receipt"} onClose={onClose}>
+    <Modal title={refunding ? "Return items" : voiding ? "Void sale" : "Receipt"} onClose={onClose}>
       {refunding ? (
         <form onSubmit={submitRefund} className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -218,6 +229,11 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
                 <Undo2 /> Return items
               </Button>
             )}
+            {voidable && !refunding && !voiding && (
+              <Button variant="outline" onClick={() => setVoiding(true)}>
+                <XCircle /> Void sale
+              </Button>
+            )}
             <Button variant="outline" asChild>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(receiptText(r))}`}
@@ -232,6 +248,30 @@ export function ReceiptDialog({ receipt: r, canRefund, saving, onRefund, onClose
             </Button>
             <Button onClick={onClose}>Done</Button>
           </div>
+          {voiding && (
+            <form onSubmit={submitVoid} className="space-y-4">
+              <p className="text-sm text-rose-600 font-medium">
+                Voiding a sale cancels it entirely: inventory is restored, credit is reversed, and payments are marked
+                cancelled. This cannot be undone.
+              </p>
+              <Input
+                name="voidReason"
+                maxLength={200}
+                placeholder="Reason for void (required)"
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setVoiding(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving || !voidReason.trim()}>
+                  {saving && <LoaderCircle className="animate-spin" />} Void sale
+                </Button>
+              </div>
+            </form>
+          )}
         </>
       )}
     </Modal>

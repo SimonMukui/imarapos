@@ -61,6 +61,8 @@ import {
   listSales as listSalesFn,
   loadBusinessData as loadBusinessDataFn,
   refundSale as refundSaleFn,
+  voidSale as voidSaleFn,
+  addSalePayment as addSalePaymentFn,
   type Receipt,
   type Result,
   type SaleListRow,
@@ -793,6 +795,7 @@ function Index() {
             cashTendered: sale.cashTendered,
             customerId: sale.customerId,
             creditAmount: sale.creditAmount,
+            payments: sale.payments,
           },
         }),
       );
@@ -819,6 +822,20 @@ function Index() {
       await loadCustomers(activeBusiness);
       if (customerDetail) await openCustomer(customerDetail.customer.id);
       await openReceipt(saleId);
+    });
+  }
+
+  async function voidSaleAction(saleId: string, reason: string) {
+    if (!activeBusiness) return;
+    await guarded(async () => {
+      await api((token) =>
+        voidSaleFn({ data: { token, businessId: activeBusiness.id, saleId, reason } }),
+      );
+      toast.success("Sale voided.");
+      await loadBusinessData(activeBusiness);
+      await loadSales(activeBusiness);
+      await loadCustomers(activeBusiness);
+      setReceipt(null);
     });
   }
 
@@ -1448,8 +1465,10 @@ function Index() {
         <ReceiptDialog
           receipt={receipt}
           canRefund={canManage}
+          canVoid={canManage}
           saving={saving}
           onRefund={refundReceipt}
+          onVoid={voidSaleAction}
           onClose={() => setReceipt(null)}
         />
       )}

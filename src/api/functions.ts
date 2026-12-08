@@ -108,6 +108,7 @@ export type BusinessSettings = {
   vat_registered: boolean;
   vat_rate: number;
   prices_include_vat: boolean;
+  max_discount_pct: number;
 };
 export type SupplierRow = {
   id: string;
@@ -154,7 +155,8 @@ export const loadBusinessData = createServerFn({ method: "POST" })
       );
       const settings = await db.query(
         `SELECT name, phone, email, address, kra_pin, receipt_footer, vat_registered,
-                vat_rate::float8 AS vat_rate, prices_include_vat FROM businesses WHERE id = app_business()`,
+                vat_rate::float8 AS vat_rate, prices_include_vat, max_discount_pct::float8 AS max_discount_pct
+           FROM businesses WHERE id = app_business()`,
       );
       const shiftInfo = await db.query(
         `SELECT (SELECT require_shift FROM businesses WHERE id = app_business()) AS require_shift,
@@ -596,6 +598,14 @@ export const getReceipt = createServerFn({ method: "POST" })
     }),
   );
 
+// Payment input for split payments
+const paymentInput = z.object({
+  method: z.enum(["cash", "mpesa", "card", "bank_transfer", "credit"]),
+  amount: z.number().finite().positive(),
+  tendered: z.number().finite().min(0).optional(),
+  reference: z.string().trim().max(120).nullable().optional(),
+});
+
 export const createSale = createServerFn({ method: "POST" })
   .validator(
     z.object({
@@ -612,9 +622,12 @@ export const createSale = createServerFn({ method: "POST" })
         .min(1)
         .max(100),
       discount: z.number().finite().min(0),
-      cashTendered: z.number().finite().min(0),
+      // cashTendered is kept for backwards compat (cash-only); use payments for split
+      cashTendered: z.number().finite().min(0).optional(),
       customerId: uuid.nullable(),
       creditAmount: z.number().finite().min(0),
+      // New: array of payments for split tender
+      payments: z.array(paymentInput).optional(),
     }),
   )
   .handler(({ data }) =>
@@ -624,15 +637,80 @@ export const createSale = createServerFn({ method: "POST" })
         quantity: item.quantity,
         discount: item.discount ?? 0,
       }));
+      // Build payments JSON for the new complete_sale (we'll extend it to accept payments array)
+      // For now, pass cashTendered for backwards compat; the DB function handles cash payment
       const result = await db.query("SELECT complete_sale($1, $2::jsonb, $3, $4, $5, $6) AS id", [
         data.clientUuid,
         JSON.stringify(items),
         data.discount,
-        data.cashTendered,
+        data.cashTendered ?? 0,
         data.customerId,
         data.creditAmount,
       ]);
-      return result.rows[0].id as string;
+      const saleId = result.rows[0].id as string;
+
+      // If split payments provided, add non-cash payments after sale creation
+      if (data.payments && data.payments.length > 0) {
+        for (const p of data.payments) {
+          if (p.method === "cash") continue; // already handled by complete_sale
+          await db.query(
+            `INSERT INTO payments (business_id, sale_id, customer_id, method, status, amount, tendered, change_given, reference, paid_at, created_by)
+             VALUES (app_business(), $1, $2, $3, 'confirmed', $4, $5, $6, $7, now(), app_user())`,
+            [saleId, data.customerId, p.method, p.amount, p.tendered ?? null, p.tendered ? p.tendered - p.amount : null, p.reference ?? null],
+          );
+        }
+      }
+      return saleId;
+    }),
+  );
+
+// Add additional payment to an existing sale (for split payments flow)
+export const addSalePayment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      ...inBusiness,
+      saleId: uuid,
+      method: z.enum(["cash", "mpesa", "card", "bank_transfer", "credit"]),
+      amount: z.number().finite().positive(),
+      tendered: z.number().finite().min(0).optional(),
+      reference: z.string().trim().max(120).nullable().optional(),
+    }),
+  )
+  .handler(({ data }) =>
+    run(data.token, data.businessId, ANYONE, async (db) => {
+      // Verify sale exists and is completed
+      const sale = await db.query(
+        `SELECT total, COALESCE((SELECT sum(amount) FROM payments WHERE sale_id = s.id AND status = 'confirmed'), 0) AS paid
+           FROM sales s WHERE s.id = $1 AND s.business_id = app_business()`,
+        [data.saleId],
+      );
+      if (!sale.rowCount) throw notFound("Sale");
+      const { total, paid } = sale.rows[0] as { total: number; paid: number };
+      const remaining = total - paid;
+      if (data.amount > remaining + 0.01) {
+        throw Object.assign(new Error(`Payment exceeds remaining balance of ${remaining}`), { code: "P0001" });
+      }
+      await db.query(
+        `INSERT INTO payments (business_id, sale_id, customer_id, method, status, amount, tendered, change_given, reference, paid_at, created_by)
+         VALUES (app_business(), $1, (SELECT customer_id FROM sales WHERE id = $1), $2, 'confirmed', $3, $4, $5, $6, now(), app_user())`,
+        [data.saleId, data.method, data.amount, data.tendered ?? null, data.tendered ? data.tendered - data.amount : null, data.reference ?? null],
+      );
+      return true as const;
+    }),
+  );
+
+export const voidSale = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      ...inBusiness,
+      saleId: uuid,
+      reason: z.string().trim().max(200),
+    }),
+  )
+  .handler(({ data }) =>
+    run(data.token, data.businessId, MANAGERS, async (db) => {
+      await db.query("SELECT void_sale($1, $2)", [data.saleId, data.reason]);
+      return true as const;
     }),
   );
 
@@ -646,6 +724,7 @@ export const refundSale = createServerFn({ method: "POST" })
         .array(z.object({ saleItemId: uuid, quantity: z.number().finite().positive() }))
         .min(1)
         .max(100),
+      method: z.enum(["cash", "mpesa", "card", "bank_transfer", "credit"]).default("cash"),
     }),
   )
   .handler(({ data }) =>
@@ -654,10 +733,11 @@ export const refundSale = createServerFn({ method: "POST" })
         sale_item_id: item.saleItemId,
         quantity: item.quantity,
       }));
-      const result = await db.query("SELECT refund_sale($1, $2::jsonb, $3) AS amount", [
+      const result = await db.query("SELECT refund_sale($1, $2::jsonb, $3, $4) AS amount", [
         data.saleId,
         JSON.stringify(items),
         data.reason,
+        data.method,
       ]);
       return Number(result.rows[0].amount);
     }),
@@ -1525,13 +1605,14 @@ export const saveBusinessSettings = createServerFn({ method: "POST" })
       vatRegistered: z.boolean(),
       vatRate: z.number().finite().min(0).max(100),
       pricesIncludeVat: z.boolean(),
+      maxDiscountPct: z.number().finite().min(0).max(100),
     }),
   )
   .handler(({ data }) =>
     run(data.token, data.businessId, ["owner"], async (db, userId) => {
       await db.query(
         `UPDATE businesses SET name = $1, phone = $2, email = $3, address = $4, kra_pin = $5, receipt_footer = $6,
-                vat_registered = $7, vat_rate = $8, prices_include_vat = $9, updated_at = now() WHERE id = app_business()`,
+                vat_registered = $7, vat_rate = $8, prices_include_vat = $9, max_discount_pct = $10, updated_at = now() WHERE id = app_business()`,
         [
           data.name,
           data.phone,
@@ -1542,6 +1623,7 @@ export const saveBusinessSettings = createServerFn({ method: "POST" })
           data.vatRegistered,
           data.vatRate,
           data.pricesIncludeVat,
+          data.maxDiscountPct,
         ],
       );
       await db.query(
@@ -1552,6 +1634,7 @@ export const saveBusinessSettings = createServerFn({ method: "POST" })
             vat_registered: data.vatRegistered,
             vat_rate: data.vatRate,
             prices_include_vat: data.pricesIncludeVat,
+            max_discount_pct: data.maxDiscountPct,
           }),
         ],
       );
