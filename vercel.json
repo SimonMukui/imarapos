@@ -15,7 +15,13 @@
   "routes": [
     {
       "src": "/^/(.*)",
-      "dest": "/$1"
+      "dest": "/$1",
+      "statusCodes": [200]
+    },
+    {
+      "src": "/auth(.*)",
+      "dest": "/auth$1",
+      "statusCode": 200
     }
   ],
   "functions": {
