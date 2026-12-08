@@ -50,11 +50,15 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           # Deploy using nitro's Serverless framework for Neon
-          # Set NEON_FUNCTIONS_SERVER_URL secret in your repo settings
+          # REQUIRED: Set NEON_FUNCTIONS_SERVER_URL secret in GitHub repo:
+          #   Settings → Secrets → Actions → New repository secret
+          #   Value: https://ep-delicate-leaf-bdennwy4.compute.c-8.us-east-2.aws.neon.tech
           SERVER_URL="${{ secrets.NEON_FUNCTIONS_SERVER_URL }}"
           if [ -z "$SERVER_URL" ]; then
-            echo "NEON_FUNCTIONS_SERVER_URL secret not set, skipping deployment"
-            exit 0
+            echo "❌ ERROR: NEON_FUNCTIONS_SERVER_URL secret is not set!"
+            echo "   Without this secret, Neon Functions cannot be deployed."
+            echo "   Set it at: https://github.com/SimonMukui/imarapos/settings/secrets/actions"
+            exit 1
           fi
           npx nitro deploy --server "$SERVER_URL"
-          echo "Deployment complete!"
+          echo "✅ Neon Functions deployment complete!"
