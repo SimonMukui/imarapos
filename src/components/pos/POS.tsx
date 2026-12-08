@@ -13,7 +13,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { CustomerRow } from "@/api/functions";
 import {
   addToCart,
@@ -517,20 +523,25 @@ export function POS({
               <>
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Split payments</span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowSplitPayments(false)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowSplitPayments(false)}
+                  >
                     Back to single payment
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Total: {formatKes(total)} {creditValue > 0 ? `· Credit: {formatKes(creditValue)}` : ""} · Remaining: {formatKes(remainingToPay)}
+                  Total: {formatKes(total)}{" "}
+                  {creditValue > 0 ? `· Credit: {formatKes(creditValue)}` : ""} · Remaining:{" "}
+                  {formatKes(remainingToPay)}
                 </p>
                 <ul className="divide-y max-h-40 overflow-y-auto">
                   {payments.map((payment, index) => (
                     <li key={index} className="flex items-center justify-between gap-3 p-3 text-sm">
                       <span className="flex items-center gap-2">
-                        <span
-                          className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs font-medium"
-                        >
+                        <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs font-medium">
                           {payment.method.toUpperCase()}
                         </span>
                         <span className="font-medium">{formatKes(payment.amount)}</span>
@@ -548,7 +559,9 @@ export function POS({
                     </li>
                   ))}
                   {payments.length === 0 && (
-                    <li className="p-4 text-center text-sm text-muted-foreground">No payments added yet</li>
+                    <li className="p-4 text-center text-sm text-muted-foreground">
+                      No payments added yet
+                    </li>
                   )}
                 </ul>
                 <div className="space-y-2">

@@ -38,3 +38,6 @@ dist-ssr
 .neon
 
 .vercel
+
+.vercel
+.env*

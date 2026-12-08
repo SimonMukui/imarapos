@@ -53,14 +53,23 @@ export function receiptText(r: Receipt): string {
     .join("\n");
 }
 
-export function ReceiptDialog({ receipt: r, canRefund, canVoid, saving, onRefund, onVoid, onClose }: Props) {
+export function ReceiptDialog({
+  receipt: r,
+  canRefund,
+  canVoid,
+  saving,
+  onRefund,
+  onVoid,
+  onClose,
+}: Props) {
   const [refunding, setRefunding] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [voidReason, setVoidReason] = useState("");
   const refundable =
     r.sale.status === "completed" && r.items.some((i) => i.quantity - i.returned_quantity > 0);
-  const voidable = canVoid && (r.sale.status === "completed" || r.sale.status === "pending_payment");
+  const voidable =
+    canVoid && (r.sale.status === "completed" || r.sale.status === "pending_payment");
 
   const submitRefund = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -251,8 +260,8 @@ export function ReceiptDialog({ receipt: r, canRefund, canVoid, saving, onRefund
           {voiding && (
             <form onSubmit={submitVoid} className="space-y-4">
               <p className="text-sm text-rose-600 font-medium">
-                Voiding a sale cancels it entirely: inventory is restored, credit is reversed, and payments are marked
-                cancelled. This cannot be undone.
+                Voiding a sale cancels it entirely: inventory is restored, credit is reversed, and
+                payments are marked cancelled. This cannot be undone.
               </p>
               <Input
                 name="voidReason"
