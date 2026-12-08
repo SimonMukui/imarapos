@@ -20,9 +20,6 @@
     }
   ],
   "env": {
-    "DATABASE_URL": "@database_url",
-    "NEON_AUTH_URL": "@neon_auth_url",
-    "VITE_NEON_AUTH_URL": "@vite_neon_auth_url",
     "VERCEL": "true"
   }
 }
