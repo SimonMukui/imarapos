@@ -14,14 +14,19 @@
   ],
   "routes": [
     {
-      "src": "/^/(.*)",
-      "dest": "/$1",
-      "statusCodes": [200]
+      "src": "/.well-known/jwks.json",
+      "dest": "/.well-known/jwks.json",
+      "statusCode": 200
     },
     {
       "src": "/auth(.*)",
       "dest": "/auth$1",
       "statusCode": 200
+    },
+    {
+      "src": "/^/(.*)",
+      "dest": "/$1",
+      "statusCodes": [200]
     }
   ],
   "functions": {
