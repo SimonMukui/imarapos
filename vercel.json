@@ -5,7 +5,10 @@
       "src": "package.json",
       "use": "@vercel/next",
       "config": {
-        "includeFiles": ["src/server/**", "db/migrations/**"]
+        "includeFiles": ["src/server/**", "db/migrations/**"],
+        "env": {
+          "NODE_ENV": "production"
+        }
       }
     }
   ],
@@ -14,5 +17,10 @@
       "src": "/^/(.*)",
       "dest": "/$1"
     }
-  ]
+  ],
+  "functions": {
+    "src/server/**/*.ts": {
+      "runtime": "nodejs20.x"
+    }
+  }
 }

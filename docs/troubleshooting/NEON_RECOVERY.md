@@ -172,6 +172,72 @@ To test the email signup flow:
    git push origin main
    ```
 
+### Vercel Rollback
+
+Vercel provides rollbacks automatically through its UI:
+
+1. Go to your project on Vercel Dashboard
+2. Click on "Deployments"
+3. Select a previous successful deployment
+4. Click "Promote to Production" or "Redeploy"
+
+## Deployment
+
+### Deploying to Vercel (imarapos-puce.vercel.app)
+
+The project is configured for Vercel deployment via GitHub Actions.
+
+#### Prerequisites
+
+Set these secrets in your GitHub repository:
+
+- `VERCEL_TOKEN` - Vercel API token
+- `VERCEL_ORG_ID` - Your Vercel organization ID
+- `VERCEL_PROJECT_ID` - Your Vercel project ID
+
+Also configure environment variables in Vercel Dashboard:
+
+- `DATABASE_URL` - Neon Postgres connection string
+- `NEON_AUTH_URL` - Neon Auth server URL
+- `VITE_NEON_AUTH_URL` - Public Neon Auth URL
+- `VERCEL_GIT_COMMIT_SHA` - (auto-set by Vercel)
+
+#### Deploy Steps
+
+1. Push to `main` branch:
+
+   ```bash
+   git push origin main
+   ```
+
+2. GitHub Actions workflow will automatically deploy to Vercel
+3. Check Vercel Dashboard for deployment status
+
+### Deploying to Neon Functions
+
+#### Prerequisites
+
+Set these secrets in your GitHub repository:
+
+- `NEON_API_KEY` - Neon API key
+- `NEON_FUNCTIONS_SERVER_URL` - Your Neon Functions server URL (e.g., https://ep-xxx.compute.c-12.region.aws.neon.tech)
+
+Also configure environment variables in Neon Dashboard:
+
+- `DATABASE_URL` - Neon Postgres connection string
+- `NEON_AUTH_URL` - Neon Auth server URL
+- `VITE_NEON_AUTH_URL` - Public Neon Auth URL
+
+#### Deploy Steps
+
+1. Push to `main` or `prod`:
+
+   ```bash
+   git push origin main
+   ```
+
+2. GitHub Actions workflow will automatically deploy to Neon Functions
+
 ## Getting Help
 
 If issues persist:

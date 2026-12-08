@@ -50,5 +50,11 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           # Deploy using nitro's Serverless framework for Neon
-          npx nitro deploy --server https://ep-odd-unit-awn5edhi.compute.c-12.us-east-1.aws.neon.tech
+          # Set NEON_FUNCTIONS_SERVER_URL secret in your repo settings
+          SERVER_URL="${{ secrets.NEON_FUNCTIONS_SERVER_URL }}"
+          if [ -z "$SERVER_URL" ]; then
+            echo "NEON_FUNCTIONS_SERVER_URL secret not set, skipping deployment"
+            exit 0
+          fi
+          npx nitro deploy --server "$SERVER_URL"
           echo "Deployment complete!"
