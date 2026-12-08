@@ -14,13 +14,13 @@
   ],
   "routes": [
     {
-      "src": "/.well-known/jwks.json",
-      "dest": "/.well-known/jwks.json",
+      "src": "/auth(.*)",
+      "dest": "/auth$1",
       "statusCode": 200
     },
     {
-      "src": "/auth(.*)",
-      "dest": "/auth$1",
+      "src": "/.well-known/jwks.json",
+      "dest": "/.well-known/jwks.json",
       "statusCode": 200
     },
     {
