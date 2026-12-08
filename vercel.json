@@ -3,17 +3,13 @@
   "builds": [
     {
       "src": "package.json",
-      "use": "@vercel/napi",
+      "use": "@vercel/node",
       "config": {
         "includeFiles": ["src/server/**", "db/migrations/**"]
       }
     }
   ],
   "routes": [
-    {
-      "src": "/^/_next/(.*)",
-      "dest": "/_next/$1"
-    },
     {
       "src": "/^/(.*)",
       "dest": "/$1"
