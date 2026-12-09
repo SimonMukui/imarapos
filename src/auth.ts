@@ -1,6 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 import { BetterAuthReactAdapter } from "@neon/auth/react/adapters";
 
+// See docs/auth-troubleshooting.md for auth configuration invariants and troubleshooting
 const authUrl = (import.meta.env["VITE_NEON_AUTH_URL"] as string | undefined) ?? "";
 export const authConfigured = !!authUrl && authUrl.startsWith("https://");
 

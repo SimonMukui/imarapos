@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:auth": "node -e \"const url = process.env.VITE_NEON_AUTH_URL; if (!url) { console.error('ERROR: VITE_NEON_AUTH_URL is not set'); process.exit(1); } if (!url.startsWith('https://')) { console.error('ERROR: VITE_NEON_AUTH_URL must start with https://'); process.exit(1); } if (!url.includes('/imarapos/auth')) { console.error('ERROR: VITE_NEON_AUTH_URL must contain /imarapos/auth'); process.exit(1); } console.log('Auth config validated successfully');\""
   },
   "overrides": {
     "rolldown": "1.2.1"
