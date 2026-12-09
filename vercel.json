@@ -28,10 +28,5 @@
       "dest": "/$1",
       "statusCodes": [200]
     }
-  ],
-  "functions": {
-    "src/server/**/*.ts": {
-      "runtime": "nodejs20.x"
-    }
-  }
+  ]
 }
