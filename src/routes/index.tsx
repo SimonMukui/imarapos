@@ -386,6 +386,8 @@ function Index() {
 
   async function handleAuthSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    console.log("Auth form submitted — mode:", authMode, "email:", authEmail);
+    console.log("[signup] fired", { email: authEmail });
     if (!authConfigured) {
       toast.error(
         "Sign-in is not configured: VITE_NEON_AUTH_URL was missing at build time. Add it in Vercel, then redeploy.",
@@ -443,15 +445,26 @@ function Index() {
             })
           : authClient.signIn.email({ email: authEmail, password: authPassword });
       const { data, error } = await Promise.race([request, timeout]);
-      if (error) toast.error(error.message ?? "Could not complete that request.");
-      else if (authMode === "signup" && !(data as { token?: string | null } | null)?.token) {
+      if (error) {
+        console.error("Auth request error:", error.message ?? "unknown error");
+        toast.error(error.message ?? "Could not complete that request.");
+      } else if (authMode === "signup" && !(data as { token?: string | null } | null)?.token) {
+        console.log("Signup initiated, no token — checking email confirmation");
         const signedIn = await authClient.signIn.email({
           email: authEmail,
           password: authPassword,
         });
-        if (signedIn.error) setNeedsEmailConfirmation(true);
-        else toast.success("Your account is ready.");
-      } else toast.success(authMode === "signup" ? "Your account is ready." : "Welcome back.");
+        if (signedIn.error) {
+          console.error("Signin after signup error:", signedIn.error.message ?? "unknown");
+          setNeedsEmailConfirmation(true);
+        } else {
+          console.log("Signup succeeded — account ready");
+          toast.success("Your account is ready.");
+        }
+      } else {
+        console.log("Auth success —", authMode === "signup" ? "account ready" : "welcome back");
+        toast.success(authMode === "signup" ? "Your account is ready." : "Welcome back.");
+      }
     } catch (error) {
       console.error("Auth request failed", error);
       toast.error(error instanceof Error ? error.message : "Could not reach the sign-in service.");
